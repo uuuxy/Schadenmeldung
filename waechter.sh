@@ -12,17 +12,44 @@
 #   - Die Platte: ab 90 % belegt eine Mail, denn voll kann die Datenbank nichts mehr speichern.
 #   - Die nächtliche Sicherung (sicherung.sh): Ist die neueste älter als 26 Stunden, eine Mail.
 # Jede Mail kommt einmal, bis der Grund behoben ist. Sie geht an WAECHTER_AN, sonst an den ersten aus
-# ADMINS, über die Mail-Zugangsdaten der App aus .env, ohne weiteren Dienst.
+# ADMINS, über das Postfach der App: aus .env oder das unter Einstellungen → Mail eingetragene.
 # ==============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
 
 STAND=".waechter"     # was schon gemeldet ist, von Lauf zu Lauf
+POSTFACH=".waechter-postfach"  # das in der App eingetragene Postfach, das Passwort verschlüsselt
 PLATTE_GRENZE=90      # Prozent
 SICHERUNG_STUNDEN=26  # eine Nacht und etwas Luft
 
 # Ein Wert aus .env, ohne die Datei als Skript auszuführen.
 aus_env() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"; }
+
+# merke_postfach — Ohne MAIL_ABSENDER in .env steht das Postfach nur in der Datenbank. Der Wächter merkt es
+# sich, solange sie läuft, denn warnen muss er gerade dann, wenn sie ausfällt.
+merke_postfach() {
+    local neu=""
+    if [ -z "$(aus_env MAIL_ABSENDER)" ]; then
+        neu="$(timeout 30 docker compose exec -T db psql -U schaden -d schaden -Atc \
+            "SELECT adresse || ' ' || encode(passwort, 'hex') FROM versand_postfach" </dev/null 2>/dev/null)" || return 0
+    fi
+    if [ -n "$neu" ]; then
+        (umask 077; printf '%s\n' "$neu" > "$POSTFACH")
+    else
+        rm -f "$POSTFACH"
+    fi
+}
+
+# melde_ueber_app AN BETREFF TEXT — über das gemerkte Postfach, in einem eigenen kurzen Lauf des Programms
+# (warnung.go): Nur es kann das Passwort öffnen, und die App selbst steht im Ernstfall still.
+melde_ueber_app() {
+    if { cat "$POSTFACH"; printf '%s\n' "$3"; } |
+        timeout 90 docker compose run --rm --no-deps -T schaden warnung "$1" "$2"; then
+        echo "Mail verschickt: $2"
+    else
+        echo "Mail ging nicht raus: $2" >&2
+    fi
+}
 
 # melde BETREFF TEXT — verschlüsselt wie die App: Port 465 gleich über TLS, sonst STARTTLS als Pflicht,
 # ohne nur lokal (Mailpit).
@@ -35,8 +62,12 @@ melde() {
     port="${port:-587}"
     absender="$(aus_env MAIL_ABSENDER)"
     benutzer="$(aus_env SMTP_BENUTZER)"
-    if [ -z "$an" ] || [ -z "$host" ] || [ -z "$absender" ]; then
-        echo "Keine Mail möglich (WAECHTER_AN/ADMINS, SMTP_HOST oder MAIL_ABSENDER fehlt): $1" >&2
+    if [ -z "$an" ] || [ -z "$host" ] || { [ -z "$absender" ] && [ ! -s "$POSTFACH" ]; }; then
+        echo "Keine Mail möglich (WAECHTER_AN/ADMINS, SMTP_HOST oder ein Postfach für den Versand fehlt): $1" >&2
+        return 0
+    fi
+    if [ -z "$absender" ]; then
+        melde_ueber_app "$an" "$1" "$2"
         return 0
     fi
     [ "$(aus_env APP_ENV)" = local ] && schutz=()
@@ -52,14 +83,15 @@ melde() {
             "$absender" "$an" "$betreff" "$2" |
         curl -sS --max-time 30 --url "$url" ${schutz[@]+"${schutz[@]}"} ${zugang[@]+"${zugang[@]}"} \
             --mail-from "$absender" --mail-rcpt "$an" --upload-file -; then
-        echo "Mail an $an ging nicht raus: $1" >&2
+        echo "Mail ging nicht raus: $1" >&2
     else
-        echo "Mail an $an: $1"
+        echo "Mail verschickt: $1"
     fi
     if [ -n "$netrc" ]; then rm -f "$netrc"; fi
 }
 
 if [ "${1:-}" = --probe ]; then
+    merke_postfach
     melde "Schadensmeldung: Probe vom Wächter" "Diese Mail kommt vom Wächter (waechter.sh). Kommt sie an, kommt im Ernstfall auch die Warnung an."
     exit 0
 fi
@@ -85,6 +117,7 @@ for dienst in db schaden; do
     esac
 done
 if [ "${#kaputt[@]}" -eq 0 ]; then
+    merke_postfach
     if [ "$gemeldet" = 1 ]; then
         melde "Schadensmeldung läuft wieder" "Die Schadensmeldung läuft wieder normal (seit $(date '+%d.%m.%Y, %H:%M'))."
     fi

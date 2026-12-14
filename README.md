@@ -9,9 +9,11 @@ Lizenz: [EUPL-1.2](LICENSE).
 - `.env` aus `.env.example` anlegen, dann `./update.sh`: sichert die Datenbank, holt `origin/main`,
   baut, startet und prüft. Dasselbe bei jedem Update. Fertiges Image: `ghcr.io/uuuxy/schadenmeldung`.
 - Caddy: Abschnitt aus `Caddyfile.beispiel`. Nur im Schulnetz erreichbar: dort `SCHULNETZ` einschalten.
-- Zeitplan: `update.sh` plant beim Aufspielen die nächtliche Sicherung (2:30) und den Wächter (alle
-  fünf Minuten) in der crontab von root ein, falls sie fehlen. Der Wächter startet Hängendes neu und mailt an `WAECHTER_AN`. Die Sicherung hält sieben Tage und
-  kopiert mit `SICHERUNG_KOPIE` auf ein zweites Gerät. Probe: `./waechter.sh --probe` und
+- Zeitplan: `update.sh` plant beim Aufspielen die nächtliche Sicherung (2:30 nach der Uhr des Servers) und
+  den Wächter (alle fünf Minuten) in der crontab von root ein, falls sie fehlen. Der Wächter startet
+  Hängendes neu und mailt an `WAECHTER_AN` (sonst an den ersten aus `ADMINS`) über das Postfach der App,
+  auch wenn App und Datenbank stehen. Fällt der ganze Server aus, kann er nicht warnen. Die Sicherung hält
+  sieben Tage und kopiert mit `SICHERUNG_KOPIE` auf ein zweites Gerät. Probe: `./waechter.sh --probe` und
   `./sicherung-pruefen.sh`.
 - Protokoll: App, Sicherung und Wächter schreiben ins Journal des Servers, `journalctl -t schadenmeldung`
   (braucht systemd, das prüft `update.sh`). Namen und Freitexte stehen nicht darin.

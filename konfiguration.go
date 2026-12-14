@@ -60,18 +60,19 @@ func ladeKonfiguration() (konfiguration, error) {
 		k.Admins[k.vervollstaendige(adresse)] = true
 	}
 	var err error
-	if k.FotoTage, err = zahl("FOTO_TAGE", 30); err != nil {
-		return k, err
-	}
-	if k.AufbewahrungTage, err = zahl("AUFBEWAHRUNG_TAGE", 365); err != nil {
-		return k, err
-	}
+	// Die Mail zuerst: Die Warnung des Wächters (warnung.go) braucht sie auch, wenn danach etwas falsch steht.
 	k.SMTPHost = strings.TrimSpace(os.Getenv("SMTP_HOST"))
 	k.SMTPPort = wert("SMTP_PORT", "587")
 	k.SMTPBenutzer = strings.TrimSpace(os.Getenv("SMTP_BENUTZER"))
 	k.SMTPPasswort = os.Getenv("SMTP_PASSWORT")
 	k.MailAbsender = strings.TrimSpace(os.Getenv("MAIL_ABSENDER"))
 	if k.Schluessel, err = schluesselAus(os.Getenv("SCHLUESSEL")); err != nil {
+		return k, err
+	}
+	if k.FotoTage, err = zahl("FOTO_TAGE", 30); err != nil {
+		return k, err
+	}
+	if k.AufbewahrungTage, err = zahl("AUFBEWAHRUNG_TAGE", 365); err != nil {
 		return k, err
 	}
 	k.OeffentlicheAdresse = strings.TrimRight(strings.TrimSpace(os.Getenv("OEFFENTLICHE_ADRESSE")), "/")
