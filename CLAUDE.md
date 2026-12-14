@@ -79,7 +79,9 @@ wartende Meldungen verwaisen.
   `zustand.svelte.js`). Jede neue Tür prüft die Rolle im Server, nicht nur die Oberfläche.
 - Das Postfach für den Versand steht fest in der .env (`MAIL_ABSENDER`) oder wird unter Einstellungen →
   Mail eingetragen, am besten von der Person, der es gehört: Testmail vor dem Speichern, das Passwort
-  nur verschlüsselt (`SCHLUESSEL` in der .env, `update.sh` legt ihn an) und nie wieder angezeigt.
+  nur verschlüsselt (`SCHLUESSEL` in der .env, `update.sh` legt ihn an) und nie wieder angezeigt. Der
+  Wächter merkt es sich ebenso verschlüsselt (`.waechter-postfach`) und warnt darüber auch, wenn App und
+  Datenbank stehen (`schaden warnung`, warnung.go).
 - Mails und Mitteilungen sollen den Hausmeister nicht hetzen: eine je Meldung, keine
   Erinnerungen, keine Eskalation, keine Zeitstempel von „In Arbeit“ in der Oberfläche. Mail-Links lösen nie beim Öffnen etwas aus, nur beim Antippen.
   „Antworten“ auf die Mail zu einer neuen Meldung geht an die meldende Person (Reply-To), etwa für

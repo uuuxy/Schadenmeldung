@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -20,10 +21,9 @@ import (
 var gebauteOberflaeche embed.FS
 
 func main() {
-	// Für den Gesundheitscheck von Docker: Das Abbild hat keine Shell und kein curl.
-	if len(os.Args) == 2 && os.Args[1] == "gesund" {
-		antwort, err := http.Get("http://127.0.0.1:" + wert("PORT", "8090") + "/healthz")
-		if err != nil || antwort.StatusCode != http.StatusOK {
+	if len(os.Args) > 1 {
+		if err := befehl(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, fuersLog(err))
 			os.Exit(1)
 		}
 		return
@@ -32,6 +32,22 @@ func main() {
 		slog.Error("Start abgebrochen", "fehler", err)
 		os.Exit(1)
 	}
+}
+
+// befehl sind die kurzen Läufe neben der App. Das Abbild hat keine Shell und kein curl, darum kann das
+// Programm sie selbst. Unbekanntes ist ein Fehler: Sonst startete die App ein zweites Mal.
+func befehl(args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "gesund": // Gesundheitscheck von Docker
+		antwort, err := http.Get("http://127.0.0.1:" + wert("PORT", "8090") + "/healthz")
+		if err == nil && antwort.StatusCode != http.StatusOK {
+			err = errors.New(antwort.Status)
+		}
+		return err
+	case len(args) == 3 && args[0] == "warnung": // vom Wächter
+		return warnung(args[1], args[2], os.Stdin)
+	}
+	return errors.New("unbekannter Befehl, es gibt: gesund, warnung AN BETREFF")
 }
 
 func starte() error {

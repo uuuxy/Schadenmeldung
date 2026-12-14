@@ -10,3 +10,4 @@ frontend/dist/*
 # Sicherungen von update.sh auf dem Server
 backups/
 .waechter
+.waechter-postfach
