@@ -17,7 +17,8 @@ if ! (umask 077; docker compose exec -T db pg_dump -U schaden -d schaden | gzip 
     exit 1
 fi
 # Die Sicherungen enthalten Namen und Fotos; länger als sieben Tage liegen sie nicht (Datenschutzseite).
-find "${SICHERUNGEN}" -name 'nacht_*.sql.gz' -mtime +7 -delete
+# Auch die von update.sh: Dort räumte sonst erst das nächste Update auf, und das kann Wochen dauern.
+find "${SICHERUNGEN}" \( -name 'nacht_*.sql.gz' -o -name 'vor_update_*.sql.gz' \) -mtime +7 -delete
 echo "Gesichert: ${DATEI} ($(du -h "${DATEI}" | cut -f1))"
 
 # Eine Kopie auf einem zweiten Gerät der Schule, denn eine Sicherung auf demselben Server hilft nicht,
